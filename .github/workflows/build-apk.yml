@@ -1,56 +1,29 @@
 
-name: Build Football Studio Tracker APK
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.google.gms.google-services") {
+                useModule("com.google.gms:google-services:${requested.version}")
+            }
+        }
+    }
+}
 
-permissions:
-  contents: read
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+rootProject.name = "FootballStudioTracker"
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install SDK
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extract Project ZIP
-        run: |
-          mkdir -p source
-          ZIP=$(find . -maxdepth 2 -name 'FootballStudioTracker-*.zip' -print -quit)
-          test -n "$ZIP"
-          unzip -oq "$ZIP" -d source
-          test -f source/settings.gradle.kts
-          test -f source/app/build.gradle.kts
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Build APK
-        run: gradle --no-daemon -p source assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: FootballStudioTracker-APK
-          path: source/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+include(":app")
