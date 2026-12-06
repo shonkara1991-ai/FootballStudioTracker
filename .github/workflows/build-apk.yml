@@ -1,35 +1,62 @@
 
-pluginManagement {
+name: Build Football Studio Tracker APK
 
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
 
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == "com.google.gms.google-services") {
-                useModule(
-                    "com.google.gms:google-services:${requested.version}"
-                )
-            }
-        }
-    }
-}
+permissions:
+  contents: read
 
-dependencyResolutionManagement {
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-    repositoriesMode.set(
-        RepositoriesMode.FAIL_ON_PROJECT_REPOS
-    )
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-rootProject.name = "FootballStudioTracker"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
 
-include(":app")
+      - name: Install SDK
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Project
+        run: |
+          mkdir -p source
+          ZIP=$(find . -maxdepth 2 -name 'FootballStudioTracker-*.zip' -print -quit)
+          test -n "$ZIP"
+          unzip -oq "$ZIP" -d source
+
+      - name: Find Gradle Project
+        run: |
+          SETTINGS=$(find source -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)
+          test -n "$SETTINGS"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found: $PROJECT_DIR"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FootballStudioTracker-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
